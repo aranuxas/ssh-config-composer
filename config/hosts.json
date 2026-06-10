@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "defaults": {
+    "server_alive_interval": 30,
+    "server_alive_count_max": 3,
+    "hash_known_hosts": true
+  },
+  "include_order": ["base", "dns", "ops"],
+  "fragments": {
+    "base": {
+      "description": "Global client defaults for managed hosts.",
+      "hosts": [
+        {
+          "pattern": "*.lab.internal",
+          "options": ["CanonicalizeHostname yes", "Compression no"]
+        }
+      ]
+    },
+    "dns": {
+      "description": "Authoritative resolver jump hosts.",
+      "hosts": [
+        {
+          "pattern": "resolver-a",
+          "hostname": "resolver-a.lab.internal",
+          "user": "dnsops",
+          "port": 22,
+          "identity_file": "~/.ssh/id_ed25519_dns",
+          "options": ["ForwardAgent no", "ServerAliveInterval 20"]
+        },
+        {
+          "pattern": "resolver-b",
+          "hostname": "resolver-b.lab.internal",
+          "user": "dnsops",
+          "port": 22,
+          "identity_file": "~/.ssh/id_ed25519_dns",
+          "options": ["ForwardAgent no", "ServerAliveInterval 20"]
+        }
+      ]
+    },
+    "ops": {
+      "description": "Operations bastion and DNS control plane.",
+      "hosts": [
+        {
+          "pattern": "dns-ops",
+          "hostname": "bastion.lab.internal",
+          "user": "ops",
+          "port": 2222,
+          "identity_file": "~/.ssh/id_ed25519_ops",
+          "options": ["ProxyJump resolver-a", "RequestTTY force"]
+        }
+      ]
+    }
+  }
+}
