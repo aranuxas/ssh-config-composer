@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+repo_root=$(cd "$script_dir/.." && pwd)
+# shellcheck source=../lib/compose.sh
+source "$repo_root/lib/compose.sh"
+
+usage() {
+    cat <<'USAGE'
+Usage: ssh-config-build [options]
+
+Build an OpenSSH client config from ordered JSON host fragments.
+
+Options:
+  --config FILE   Fragment file (default: config/hosts.json)
+  --output FILE   Write config to FILE (default: stdout)
+  --check         Validate fragments and exit
+  --list-order    Print include order and exit
+  --dry-run       Print rendered config to stdout even with --output
+  -h, --help      Show this help
+USAGE
+}
+
+config_path='config/hosts.json'
+output_path=''
+check_only=0
+list_order=0
+dry_run=0
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --config)
+            [ "$#" -ge 2 ] || die 'missing value for --config'
+            config_path=$2
+            shift 2
+            ;;
+        --output)
+            [ "$#" -ge 2 ] || die 'missing value for --output'
+            output_path=$2
+            shift 2
+            ;;
+        --check)
+            check_only=1
+            shift
+            ;;
+        --list-order)
+            list_order=1
+            shift
+            ;;
+        --dry-run)
+            dry_run=1
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            die "unknown option: $1"
+            ;;
+    esac
+done
+
+case "$config_path" in
+    /*) ;;
+    *) config_path="$repo_root/$config_path" ;;
+esac
+require_file "$config_path"
+validate_config "$config_path"
+
+if [ "$list_order" -eq 1 ]; then
+    list_include_order "$config_path"
+    exit 0
+fi
+
+if [ "$check_only" -eq 1 ]; then
+    printf 'ok: %s\n' "$config_path"
+    exit 0
+fi
+
+if [ "$dry_run" -eq 1 ] || [ -z "$output_path" ]; then
+    render_config "$config_path"
+    exit 0
+fi
+
+case "$output_path" in
+    /*) ;;
+    *) output_path="$repo_root/$output_path" ;;
+esac
+output_dir=$(dirname "$output_path")
+[ -d "$output_dir" ] || die "output directory does not exist: $output_dir"
+tmp_file=$(mktemp "${output_path}.XXXXXX")
+trap 'rm -f "$tmp_file"' EXIT
+render_config "$config_path" > "$tmp_file"
+mv "$tmp_file" "$output_path"
+trap - EXIT
+printf 'wrote %s\n' "$output_path"
