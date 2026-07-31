@@ -20,4 +20,10 @@ grep -qx 'base dns ops' "$tmp_dir/order"
 "$build" --config "$config" --output "$tmp_dir/ssh_config"
 cmp -s "$expected" "$tmp_dir/ssh_config"
 
+printf '%s\n' '{"include_order": ["missing"], "fragments": {}}' > "$tmp_dir/bad.json"
+if "$build" --config "$tmp_dir/bad.json" --check > /dev/null 2>&1; then
+    echo 'expected invalid config to fail' >&2
+    exit 1
+fi
+
 echo 'tests passed'
